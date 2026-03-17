@@ -183,17 +183,14 @@ func handleKey(m Model, msg tea.Msg) (Model, tea.Cmd) {
 		return m, nil
 
 	default:
-		switch keyMsg.Type {
-		case tea.KeyRunes:
+		// Handle all input including spaces
+		if keyMsg.String() == " " {
+			m.input += " "
+		} else if len(keyMsg.Runes) > 0 {
 			m.input += string(keyMsg.Runes)
-		case tea.KeyBackspace:
+		} else if keyMsg.Type == tea.KeyBackspace {
 			if len(m.input) > 0 {
 				m.input = m.input[:len(m.input)-1]
-			}
-		default:
-			// Handle any other key types (including space) by converting runes
-			if len(keyMsg.Runes) > 0 {
-				m.input += string(keyMsg.Runes)
 			}
 		}
 		return m, nil
