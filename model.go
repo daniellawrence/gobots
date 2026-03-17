@@ -190,6 +190,11 @@ func handleKey(m Model, msg tea.Msg) (Model, tea.Cmd) {
 			if len(m.input) > 0 {
 				m.input = m.input[:len(m.input)-1]
 			}
+		default:
+			// Handle any other key types (including space) by converting runes
+			if len(keyMsg.Runes) > 0 {
+				m.input += string(keyMsg.Runes)
+			}
 		}
 		return m, nil
 	}
