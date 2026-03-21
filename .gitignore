@@ -1,2 +1,4 @@
+.gobots/config.yaml
 .env
-gobots
+logs/
+artifacts

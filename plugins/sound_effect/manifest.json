@@ -1,0 +1,12 @@
+{
+  "name": "sound-effect",
+  "version": "1.0.0",
+  "description": "Plays sound effects on chat events (e.g., ding when chat completes)",
+  "author": "gobots team",
+  "license": "MIT",
+  "format": "go_plugin",
+  "file": "plugin.so",
+  "hooks": ["chat_end"],
+  "permissions": ["audio"],
+  "security_level": "low"
+}

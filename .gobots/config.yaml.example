@@ -1,0 +1,25 @@
+# Gobots Configuration File
+# This file configures providers and models for the LLM API.
+
+providers:
+  # Desktop provider configuration (default)
+  desktop:
+    api: "openai-completions"
+    baseUrl: "http://10.1.1.2:1234/v1"
+    apiKey: "sk-lm-*****:*****************"
+    authHeader: true
+    reasoning: false
+    models:
+      - id: "qwen/qwen3.5-9b"
+        level: jr
+
+  # Mac provider configuration (alternative)
+  mac:
+    api: "openai-completions"
+    baseUrl: "http://10.1.1.40:1234/v1"
+    apiKey: "sk-lm-*****:*****************"
+    authHeader: true
+    reasoning: false
+    models:
+      - id: "qwen/qwen3.5-35b-a3b"
+        level: sr
