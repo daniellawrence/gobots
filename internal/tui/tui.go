@@ -116,7 +116,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		} else if len(msg.response.Choices) > 0 {
 			content := msg.response.Choices[0].Message.Content
 			m.output.StartStreaming()
-			m.output.UpdateStreaming(content)
+			m.output.UpdateStreaming(fmt.Sprintf("%v", content))
 			m.output.EndStreaming()
 		}
 		return m, nil
@@ -139,7 +139,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					// Convert tui.Message to types.Message
 					tmMessages := make([]types.Message, len(m.output.Messages()))
 					for i, msg := range m.output.Messages() {
-						tmMessages[i] = types.Message{Role: msg.Role, Content: msg.Content}
+						tmMessages[i] = types.Message{Role: msg.Role, Content: fmt.Sprintf("%v", msg.Content)}
 					}
 
 					req := &types.ChatRequest{
@@ -215,7 +215,7 @@ func (m Model) OnFinish() tea.Cmd {
 func convertMessagesToLogger(messages []types.Message) []logger.Message {
 	result := make([]logger.Message, len(messages))
 	for i, msg := range messages {
-		result[i] = logger.Message{Role: msg.Role, Content: msg.Content}
+		result[i] = logger.Message{Role: msg.Role, Content: fmt.Sprintf("%v", msg.Content)}
 	}
 	return result
 }
@@ -230,7 +230,7 @@ func convertChatResponseToLogger(resp *types.ChatResponse) *logger.ResponsePaylo
 	for i, choice := range resp.Choices {
 		choices[i] = logger.Choice{
 			Index:        choice.Index,
-			Message:      logger.Message{Role: choice.Message.Role, Content: choice.Message.Content},
+			Message:      logger.Message{Role: choice.Message.Role, Content: fmt.Sprintf("%v", choice.Message.Content)},
 			Logprobs:     choice.Logprobs,
 			FinishReason: choice.FinishReason,
 		}

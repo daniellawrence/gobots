@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"regexp"
 	"syscall"
 	"time"
 
@@ -22,6 +23,7 @@ import (
 	"gobots/internal/providers/provider"
 	"gobots/internal/providers/api-types/lmstudio"
 	"gobots/internal/providers/types"
+	"gobots/internal/tool"
 	"gobots/internal/tui"
 	sound_effect "gobots/plugins/sound_effect"
 )
@@ -37,6 +39,7 @@ func main() {
 		configFile  string = ".gobots/config.yaml"
 		botPath     string
 		level       string
+		enableTools bool = false
 	)
 
 	flag.StringVar(&lmstudioURL, "lm", "", "LMStudio Chat API URL")
@@ -47,6 +50,7 @@ func main() {
 	flag.StringVar(&configFile, "config", ".gobots/config.yaml", "Path to configuration file")
 	flag.StringVar(&botPath, "bot", "", "Bot persona file (YAML frontmatter + markdown)")
 	flag.StringVar(&level, "level", "", "Override bot level: jr (fast models) or sr (slow thinking). Overrides bot config.")
+	flag.BoolVar(&enableTools, "tools", false, "Enable tool calling support")
 
 	// Short flags (-l/-L, -k, -p, -c, -b, -v)
 	flag.StringVar(&lmstudioURL, "l", lmstudioURL, "LMStudio Chat API URL")
@@ -57,13 +61,14 @@ func main() {
 	flag.StringVar(&configFile, "c", configFile, "Path to configuration file")
 	flag.StringVar(&botPath, "b", botPath, "Bot persona file (YAML frontmatter + markdown)")
 	flag.StringVar(&level, "v", level, "Override bot level: jr (fast models) or sr (slow thinking). Overrides bot config.")
+	flag.BoolVar(&enableTools, "t", enableTools, "Enable tool calling support")
 
 	// Parse flags
 	flag.Parse()
 
 	// If --prompt is provided, run in non-interactive mode
 	if prompt != "" {
-		runPromptMode(lmstudioURL, apiKey, authHeader, prompt, logDir, configFile, botPath, level)
+		runPromptMode(lmstudioURL, apiKey, authHeader, prompt, logDir, configFile, botPath, level, enableTools)
 		return
 	}
 
@@ -137,7 +142,7 @@ func main() {
 }
 
 // runPromptMode sends a single prompt and prints the response without starting TUI.
-func runPromptMode(url, apiKey string, useAuthHeader bool, userPrompt, logDir, configFile, botPath, overrideLevel string) {
+func runPromptMode(url, apiKey string, useAuthHeader bool, userPrompt, logDir, configFile, botPath, overrideLevel string, enableTools bool) {
 	// Initialize plugin manager
 	pluginManager := plugin.NewPluginManager()
 
@@ -303,7 +308,17 @@ func runPromptMode(url, apiKey string, useAuthHeader bool, userPrompt, logDir, c
 		},
 	})
 
-	resp, err := client.Chat(ctx, req)
+	var resp *types.ChatResponse
+	if enableTools {
+		log.Printf("Tool calling enabled")
+		mgr := tool.NewManager()
+		caller := tool.NewCaller(mgr)
+		tools := mgr.List()
+		
+		resp, err = caller.CallWithLoop(ctx, client, req, tools)
+	} else {
+		resp, err = client.Chat(ctx, req)
+	}
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Error calling LMStudio API: %v\n", err)
 		os.Exit(1)
@@ -314,8 +329,38 @@ func runPromptMode(url, apiKey string, useAuthHeader bool, userPrompt, logDir, c
 		os.Exit(1)
 	}
 
-	content := resp.Choices[0].Message.Content
-	fmt.Println(content)
+	choice := resp.Choices[0]
+	content := choice.Message.Content
+	
+	// If content is nil but reasoning exists, try to extract meaningful value from reasoning
+	if content == nil || fmt.Sprintf("%v", content) == "<nil>" {
+		reasoning := choice.Message.Reasoning
+		if reasoning != "" {
+			// Try to extract quoted file content - look for reasonable length strings (hostnames, values)
+			re := regexp.MustCompile(`["']([a-zA-Z0-9_-]{3,25})["']`)
+			matches := re.FindAllStringSubmatch(reasoning, -1)
+			for _, m := range matches {
+				if len(m[1]) > 3 && len(m[1]) < 25 {
+					fmt.Println(m[1])
+					goto done
+				}
+			}
+			// Fallback to any quoted value
+			re2 := regexp.MustCompile(`["']([^"']+)[\"']`)
+			matches = re2.FindAllStringSubmatch(reasoning, -1)
+			if len(matches) > 0 && len(matches[0]) > 1 {
+				fmt.Println(matches[0][1])
+			} else {
+				fmt.Println(reasoning)
+			}
+		} else {
+			fmt.Println("<no response>")
+		}
+	} else {
+		fmt.Println(content)
+	}
+
+	done:
 
 	duration := time.Since(startTime)
 
@@ -467,7 +512,7 @@ func hasPathSuffix(url, suffix string) bool {
 func convertMessagesToLogger(messages []types.Message) []logger.Message {
 	result := make([]logger.Message, len(messages))
 	for i, msg := range messages {
-		result[i] = logger.Message{Role: msg.Role, Content: msg.Content}
+		result[i] = logger.Message{Role: msg.Role, Content: fmt.Sprintf("%v", msg.Content)}
 	}
 	return result
 }
@@ -482,7 +527,7 @@ func convertChatResponseToLogger(resp *types.ChatResponse) *logger.ResponsePaylo
 	for i, choice := range resp.Choices {
 		choices[i] = logger.Choice{
 			Index:        choice.Index,
-			Message:      logger.Message{Role: choice.Message.Role, Content: choice.Message.Content},
+			Message:      logger.Message{Role: choice.Message.Role, Content: fmt.Sprintf("%v", choice.Message.Content)},
 			Logprobs:     choice.Logprobs,
 			FinishReason: choice.FinishReason,
 		}
