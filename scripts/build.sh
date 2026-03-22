@@ -56,11 +56,11 @@ if [ $? -eq 0 ]; then
     log_info "Location: $OUTPUT_DIR/$BINARY_NAME"
     echo ""
     log_info "Usage examples:"
-    echo "  Use config file (default):      $OUTPUT_DIR/$BINARY_NAME -p \"hello\""
-    echo "  Specify custom config:          $OUTPUT_DIR/$BINARY_NAME -c /path/to/config.yaml -p \"hello\""
-    echo "  With explicit flags:            $OUTPUT_DIR/$BINARY_NAME -l <url> -k <key> -p \"hello\""
-    echo "  Use a bot persona:              $OUTPUT_DIR/$BINARY_NAME -b ./bots/code-reviewer/bot.md -p \"Review this code...\""
-    echo "  Override level (sr):            $OUTPUT_DIR/$BINARY_NAME -b ./bots/code-reviewer/bot.md -v sr -p \"...\""
+    echo "  Use config file (default):      $OUTPUT_DIR/$BINARY_NAME --prompt \"hello\""
+    echo "  Specify custom config:          $OUTPUT_DIR/$BINARY_NAME --config /path/to/config.yaml --prompt \"hello\""
+    echo "  Use a bot persona:              $OUTPUT_DIR/$BINARY_NAME --bot ./bots/code-reviewer/bot.md --prompt \"Review this code...\""
+    echo "  Override level (sr):            $OUTPUT_DIR/$BINARY_NAME --level sr --prompt \"...\""
+    echo "  Enable tool calling:            $OUTPUT_DIR/$BINARY_NAME --tools --prompt \"read /etc/hostname\""
 else
     log_error "Failed to build binary"
     exit 1

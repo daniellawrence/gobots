@@ -29,11 +29,8 @@ import (
 )
 
 func main() {
-	// Parse command-line flags (long: --flag, short: -l, -k, etc.)
+	// Parse command-line flags (--prompt, --log-dir, --config, --bot, --level, --tools)
 	var (
-		lmstudioURL string
-		apiKey      string
-		authHeader  bool = true
 		prompt      string
 		logDir      string
 		configFile  string = ".gobots/config.yaml"
@@ -42,9 +39,6 @@ func main() {
 		enableTools bool = false
 	)
 
-	flag.StringVar(&lmstudioURL, "lm", "", "LMStudio Chat API URL")
-	flag.StringVar(&apiKey, "key", "", "LMStudio API key for authentication")
-	flag.BoolVar(&authHeader, "auth-header", true, "Use Bearer token in Authorization header (required by some LMStudio versions)")
 	flag.StringVar(&prompt, "prompt", "", "Send a prompt and return response without TUI")
 	flag.StringVar(&logDir, "log-dir", logger.DefaultLogDir(), "Directory to store session logs")
 	flag.StringVar(&configFile, "config", ".gobots/config.yaml", "Path to configuration file")
@@ -52,23 +46,12 @@ func main() {
 	flag.StringVar(&level, "level", "", "Override bot level: jr (fast models) or sr (slow thinking). Overrides bot config.")
 	flag.BoolVar(&enableTools, "tools", false, "Enable tool calling support")
 
-	// Short flags (-l/-L, -k, -p, -c, -b, -v)
-	flag.StringVar(&lmstudioURL, "l", lmstudioURL, "LMStudio Chat API URL")
-	flag.StringVar(&apiKey, "k", apiKey, "LMStudio API key for authentication")
-	flag.BoolVar(&authHeader, "a", authHeader, "Use Bearer token in Authorization header (required by some LMStudio versions)")
-	flag.StringVar(&prompt, "p", prompt, "Send a prompt and return response without TUI")
-	flag.StringVar(&logDir, "d", logDir, "Directory to store session logs")
-	flag.StringVar(&configFile, "c", configFile, "Path to configuration file")
-	flag.StringVar(&botPath, "b", botPath, "Bot persona file (YAML frontmatter + markdown)")
-	flag.StringVar(&level, "v", level, "Override bot level: jr (fast models) or sr (slow thinking). Overrides bot config.")
-	flag.BoolVar(&enableTools, "t", enableTools, "Enable tool calling support")
-
 	// Parse flags
 	flag.Parse()
 
-	// If --prompt is provided, run in non-interactive mode
+	// If --prompt flag is provided, run in non-interactive mode
 	if prompt != "" {
-		runPromptMode(lmstudioURL, apiKey, authHeader, prompt, logDir, configFile, botPath, level, enableTools)
+		runPromptMode(prompt, logDir, configFile, botPath, level, enableTools)
 		return
 	}
 
@@ -100,15 +83,13 @@ func main() {
 		}
 	}
 
-	// Initialize provider client with API key and auth header setting
+	// Initialize provider client using config-based configuration only
 	var client provider.Provider
-	if lmstudioURL != "" {
-		client = lmstudio.NewWithAuth(lmstudioURL, apiKey, "", authHeader)
-	} else if url != "" {
+	if url != "" {
 		client = lmstudio.NewWithAuth(url, key, "", true)
-		log.Printf("Using config file for provider configuration")
+		log.Printf("Using configuration from %s", configFile)
 	} else {
-		log.Printf("Warning: No LMStudio URL provided")
+		log.Printf("Warning: No LMStudio URL configured")
 		os.Exit(1)
 	}
 
@@ -142,7 +123,7 @@ func main() {
 }
 
 // runPromptMode sends a single prompt and prints the response without starting TUI.
-func runPromptMode(url, apiKey string, useAuthHeader bool, userPrompt, logDir, configFile, botPath, overrideLevel string, enableTools bool) {
+func runPromptMode(userPrompt, logDir, configFile, botPath, overrideLevel string, enableTools bool) {
 	// Initialize plugin manager
 	pluginManager := plugin.NewPluginManager()
 
@@ -155,7 +136,7 @@ func runPromptMode(url, apiKey string, useAuthHeader bool, userPrompt, logDir, c
 	// Load external plugins from ~/.gobots/plugins
 	loadExternalPlugins(pluginManager, logDir)
 
-	// Initialize provider client
+	// Initialize provider client - only uses config file (no CLI flags for connection params)
 	var client provider.Provider
 	
 	// Use provided logDir or fall back to environment variable/default
@@ -169,15 +150,16 @@ func runPromptMode(url, apiKey string, useAuthHeader bool, userPrompt, logDir, c
 	l, err := logger.New(logDir)
 	if err != nil {
 		log.Printf("Warning: Failed to create logger: %v", err)
-		log.Printf("Logs will not be saved. Use -log-dir to specify a valid directory.")
+		log.Printf("Logs will not be saved. Use --log-dir to specify a valid directory.")
 	} else {
 		defer l.Close()
 	}
 
-	// Load config and select provider if needed
+	// Load config and select provider if needed (connection params only from config)
 	var selectedProvider string
 	var cfg *config.Config
-	if (url == "" || apiKey == "") && configFile != "" {
+	var url, apiKey string
+	if configFile != "" {
 		cfg, err = loadConfig(configFile)
 		if err != nil {
 			log.Printf("Warning: Failed to load config from %s: %v", configFile, err)
@@ -225,13 +207,13 @@ func runPromptMode(url, apiKey string, useAuthHeader bool, userPrompt, logDir, c
 		}
 	}
 
-	// Use provided URL or load from config
+	// Use URL loaded from config (no CLI flag for connection params)
 	if url == "" {
-		log.Printf("Warning: No LMStudio URL provided")
+		log.Printf("Warning: No LMStudio URL configured in %s", configFile)
 		os.Exit(1)
 	}
 
-	client = lmstudio.NewWithAuth(url, apiKey, "", useAuthHeader)
+	client = lmstudio.NewWithAuth(url, apiKey, "", true)
 
 	// Load bot persona if specified
 	var persona string
@@ -248,7 +230,7 @@ func runPromptMode(url, apiKey string, useAuthHeader bool, userPrompt, logDir, c
 			botLevel = b.Level
 			if overrideLevel != "" {
 				botLevel = overrideLevel
-				log.Printf("Using overridden level: %s (from -level flag)", botLevel)
+				log.Printf("Using overridden level: %s (from --level flag)", botLevel)
 			} else {
 				log.Printf("Loaded bot persona: %s (%s)", b.Name, b.Level)
 			}

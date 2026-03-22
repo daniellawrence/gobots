@@ -72,13 +72,17 @@ func (c *Caller) Call(ctx context.Context, resp *types.ChatResponse, tools []Too
 			argsJSON = a
 		}
 		
+		log.Printf("[tool] Executing tool %s with callID=%s args=%s", name, callID, argsJSON)
+		
 		result, err := c.manager.Execute(callID, name, argsJSON)
 		if err != nil {
+			log.Printf("[tool] Tool %s failed: %v", name, err)
 			messages = append(messages, types.Message{
 				Role:    "tool",
 				Content: fmt.Sprintf("Error: %v", err),
 			})
 		} else {
+			log.Printf("[tool] Tool %s succeeded with result length=%d bytes", name, len(result.Content))
 			messages = append(messages, types.Message{
 				Role:    "tool",
 				Content: result.Content,

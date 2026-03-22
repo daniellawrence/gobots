@@ -27,6 +27,8 @@ type Message struct {
 // UnmarshalJSON provides custom unmarshaling to handle LMStudio's format.
 func (m *Message) UnmarshalJSON(data []byte) error {
 	type local struct {
+		Role             string       `json:"role"`
+		Content          any          `json:"content"`
 		ReasoningContent string       `json:"reasoning_content,omitempty"`
 		ToolCalls        []ToolCall   `json:"tool_calls,omitempty"`
 	}
@@ -34,6 +36,8 @@ func (m *Message) UnmarshalJSON(data []byte) error {
 	if err := json.Unmarshal(data, &aux); err != nil {
 		return err
 	}
+	m.Role = aux.Role
+	m.Content = aux.Content
 	m.Reasoning = aux.ReasoningContent
 	m.ToolCalls = aux.ToolCalls
 	return nil

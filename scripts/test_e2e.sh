@@ -106,14 +106,11 @@ else
     exit 1
 fi
 
-# Run the binary using CLI flags (config values as defaults)
-# Flags override config file, but we're passing config values directly
+# Run the binary using CLI flags (connection params from config file only)
+# Only --prompt, --log-dir, and other non-connection flags can be passed via CLI
 "$BINARY_PATH" \
-    -a=true \
-    -l "$CONFIG_FULL_URL" \
-    -k "$CONFIG_API_KEY" \
-    -p "Calculate 1 + 1. Answer with only a number." \
-    -d "$LOGS_DIR" \
+    --prompt "Calculate 1 + 1. Answer with only a number." \
+    --log-dir "$LOGS_DIR" \
     > "$OUTPUT_FILE" 2> "$ERROR_FILE" || true
 
 echo ""
@@ -176,14 +173,11 @@ echo "test_host_$(date +%s)" > "$TEST_FILE" 2>/dev/null || {
 }
 
 if [ -f "$TEST_FILE" ]; then
-    # Run with tools enabled and prompt to read the test file
+    # Run with tools enabled and prompt to read the test file (connection params from config)
     "$BINARY_PATH" \
-        -a=true \
-        -l "$CONFIG_FULL_URL" \
-        -k "$CONFIG_API_KEY" \
-        -p "read $TEST_FILE. Return only the content." \
+        --prompt "read $TEST_FILE. Return only the content." \
         --tools \
-        -d "$LOGS_DIR" \
+        --log-dir "$LOGS_DIR" \
         > "$TOOL_OUTPUT_FILE" 2> "$TOOL_ERROR_FILE" || true
 
     # Check if output contains our test hostname marker
