@@ -2,6 +2,34 @@ package tui
 
 import (
 	"strings"
+
+	"github.com/charmbracelet/lipgloss"
+)
+
+// Chat styling variables for user and assistant messages.
+var (
+	userStyle = lipgloss.NewStyle().
+		Bold(true).
+		Foreground(lipgloss.Color("#FFD700")). // Gold/yellow for user
+		Background(lipgloss.Color("#3d2b1f"))  // Dark brown background
+
+	assistantStyle = lipgloss.NewStyle().
+				Foreground(lipgloss.Color("#87CEEB")).   // Light blue for assistant
+				Background(lipgloss.Color("#1a2634"))    // Dark blue-gray background
+
+	errorStyle = lipgloss.NewStyle().
+			Bold(true).
+			Foreground(lipgloss.Color("#FF6B6B")).  // Red warning color
+			Background(lipgloss.Color("#3d0c0c"))   // Dark red background
+
+	queueIndicatorStyle = lipgloss.NewStyle().
+			Bold(true).
+			Foreground(lipgloss.Color("#FF6B6B")).     // Red warning color
+			Background(lipgloss.Color("#3d0c0c"))      // Dark red background
+
+	spinnerStyle = lipgloss.NewStyle().
+			Foreground(lipgloss.Color("#4ECDC4")).     // Teal for spinner
+			Background(lipgloss.Color("#1a2634"))      // Dark blue-gray background
 )
 
 // Message represents a chat message in the conversation.
@@ -16,7 +44,8 @@ type OutputModel struct {
 	streaming    bool
 	currentText  string
 	maxHeight    int
-	scrolledDown bool
+	scrolledDown bool // Whether user is at bottom (auto-scroll enabled)
+	queued       bool // Whether there are queued messages waiting to be processed
 }
 
 // NewOutputModel creates a new output model for displaying chat history.
@@ -25,8 +54,9 @@ func NewOutputModel() OutputModel {
 		messages:     make([]Message, 0),
 		streaming:    false,
 		currentText:  "",
-		maxHeight:    20, // Initial viewport height
-		scrolledDown: true,
+		maxHeight:    20,   // Initial viewport height
+		scrolledDown: true, // Start auto-scrolling by default (like Claude Code)
+		queued:       false,
 	}
 }
 
@@ -41,6 +71,14 @@ func (m *OutputModel) AppendUser(content string) {
 // AppendAssistant adds an assistant message to the history.
 func (m *OutputModel) AppendAssistant(content string) {
 	m.messages = append(m.messages, Message{Role: "assistant", Content: content})
+	if len(m.messages) > m.maxHeight {
+		m.messages = m.messages[len(m.messages)-m.maxHeight:]
+	}
+}
+
+// AppendSystem adds a system message (like errors or status updates).
+func (m *OutputModel) AppendSystem(content string) {
+	m.messages = append(m.messages, Message{Role: "system", Content: content})
 	if len(m.messages) > m.maxHeight {
 		m.messages = m.messages[len(m.messages)-m.maxHeight:]
 	}
@@ -81,15 +119,58 @@ func (m OutputModel) View() string {
 	var sb strings.Builder
 
 	for _, msg := range m.messages {
-		prefix := ">> "
+		lines := strings.Split(msg.Content, "\n")
+		
 		if msg.Role == "assistant" {
-			prefix = "<< "
+			prefix := "<< "
+			sb.WriteString(prefix)
+			
+			for i, line := range lines {
+				if i > 0 {
+					sb.WriteString("\n")
+					sb.WriteString("    ") // Indent continuation lines
+				}
+				sb.WriteString(assistantStyle.Render(line))
+			}
+			sb.WriteString("\n")
+		} else if msg.Role == "system" {
+			// System messages (errors, status) - styled differently
+			sb.WriteString(errorStyle.Render("⚠️ "))
+			
+			for i, line := range lines {
+				if i > 0 {
+					sb.WriteString("\n")
+					sb.WriteString("    ") // Indent continuation lines
+				}
+				sb.WriteString(assistantStyle.Render(line))
+			}
+			sb.WriteString("\n")
+		} else {
+			prefix := ">> "
+			sb.WriteString(prefix)
+			
+			for i, line := range lines {
+				if i > 0 {
+					sb.WriteString("\n")
+					sb.WriteString("    ") // Indent continuation lines
+				}
+				sb.WriteString(userStyle.Render(line))
+			}
+			sb.WriteString("\n")
 		}
-		sb.WriteString(prefix + msg.Content + "\n")
 	}
 
 	if m.streaming && m.currentText != "" {
-		sb.WriteString("<< " + m.currentText)
+		prefix := "<< "
+		lines := strings.Split(m.currentText, "\n")
+		for i, line := range lines {
+			if i > 0 {
+				sb.WriteString("\n")
+				sb.WriteString("    ") // Indent continuation lines
+			}
+			sb.WriteString(prefix)
+			sb.WriteString(assistantStyle.Render(line))
+		}
 	}
 
 	return sb.String()
@@ -105,4 +186,24 @@ func (m OutputModel) Messages() []Message {
 // IsStreaming returns whether currently receiving a streaming response.
 func (m OutputModel) IsStreaming() bool {
 	return m.streaming
+}
+
+// SetQueued indicates if there are queued messages waiting to be processed.
+func (m *OutputModel) SetQueued(queued bool) {
+	m.queued = queued
+}
+
+// HasQueued returns whether there are queued messages.
+func (m OutputModel) HasQueued() bool {
+	return m.queued
+}
+
+// SetScrolledDown sets the scroll position state.
+func (m *OutputModel) SetScrolledDown(scrolled bool) {
+	m.scrolledDown = scrolled
+}
+
+// IsScrolledDown returns whether user is at bottom.
+func (m OutputModel) IsScrolledDown() bool {
+	return m.scrolledDown
 }
