@@ -1,3 +1,5 @@
+Archived - I am no longer working on this project.
+
 # Gobots
 
 A Go framework for building interactive bots using Bubble Tea and Charm Terminal libraries.
